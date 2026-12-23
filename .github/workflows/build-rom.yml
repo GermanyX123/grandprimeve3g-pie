@@ -1,0 +1,190 @@
+name: Build LineageOS 16.0 Go (SM-G531H / grandprimeve3g)
+
+# IMPORTANT:
+# - Must run on a PUBLIC repository so GitHub provides 4 vCPU, 16 GB RAM,
+#   ~145 GB disk, and unlimited free minutes.
+# - Private repositories only get 2 vCPU, 8 GB RAM, and ~14 GB free disk,
+#   which is NOT enough to build Android 9.
+# - Trigger manually from Actions -> "Build LineageOS 16.0 Go" -> "Run workflow".
+
+on:
+  workflow_dispatch:
+    inputs:
+      variant:
+        description: "Build variant"
+        required: true
+        default: "userdebug"
+        type: choice
+        options:
+          - userdebug
+          - eng
+          - user
+      publish_release:
+        description: "Publish resulting ROM ZIP to GitHub Releases"
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  build-rom:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 355
+
+    steps:
+      - name: Free up runner disk space
+        run: |
+          echo "=== Disk before cleanup ==="
+          df -h
+          sudo rm -rf \
+            /usr/share/dotnet \
+            /usr/local/lib/android \
+            /opt/ghc \
+            /opt/hostedtoolcache/CodeQL \
+            /usr/local/share/boost \
+            /usr/local/share/powershell \
+            /usr/share/swift \
+            /usr/local/julia* \
+            /usr/lib/jvm/temurin-8* \
+            /usr/lib/jvm/temurin-11* \
+            /usr/lib/jvm/temurin-17* \
+            /usr/lib/jvm/temurin-21* || true
+          docker system prune -af --volumes || true
+          echo "=== Disk after cleanup ==="
+          df -h
+
+      - name: Configure swap space (extra safety for 16 GB RAM)
+        run: |
+          free -h
+          if [ ! -f /swapfile_ci ]; then
+            sudo fallocate -l 8G /swapfile_ci || sudo dd if=/dev/zero of=/swapfile_ci bs=1M count=8192
+            sudo chmod 600 /swapfile_ci
+            sudo mkswap /swapfile_ci
+            sudo swapon /swapfile_ci
+          fi
+          free -h
+
+      - name: Checkout grandprimeve3g-pie project
+        uses: actions/checkout@v4
+        with:
+          path: project
+
+      - name: Install LineageOS 16.0 build dependencies (Ubuntu 22.04 + Python 2)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            bc bison build-essential ccache curl flex g++-multilib gcc-multilib \
+            git gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev \
+            lib32z1-dev liblz4-tool libncurses5 libncurses5-dev libsdl1.2-dev \
+            libssl-dev libxml2 libxml2-utils lzop openjdk-8-jdk pngcrush \
+            python2 python3 rsync schedtool squashfs-tools xsltproc zip zlib1g-dev
+          sudo update-alternatives --install /usr/bin/python python /usr/bin/python2 100
+          python --version
+          python3 --version
+          java -version
+          mkdir -p "$HOME/.local/bin"
+          curl -sSL https://storage.googleapis.com/git-repo-downloads/repo -o "$HOME/.local/bin/repo"
+          chmod a+x "$HOME/.local/bin/repo"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Configure git identity and repo cache dir
+        run: |
+          git config --global user.name "GitHub Actions"
+          git config --global user.email "actions@github.com"
+          git config --global color.ui false
+          mkdir -p "$GITHUB_WORKSPACE/los16"
+
+      - name: Sync LineageOS 16.0 sources (shallow)
+        working-directory: los16
+        run: |
+          repo init -u https://github.com/LineageOS/android.git -b lineage-16.0 --depth=1 --no-clone-bundle
+          mkdir -p .repo/local_manifests
+          cp "$GITHUB_WORKSPACE/project/local_manifests/grandprimeve3g.xml" .repo/local_manifests/grandprimeve3g.xml
+          repo sync -c -j"$(nproc)" --force-sync --no-clone-bundle --no-tags --optimized-fetch
+          echo "=== Disk after sync ==="
+          df -h
+
+      - name: Inject SM-G531H device/vendor trees and apply patches
+        working-directory: los16
+        run: |
+          rm -rf device/samsung/grandprimeve3g vendor/samsung/grandprimeve3g
+          mkdir -p device/samsung vendor/samsung
+          cp -a "$GITHUB_WORKSPACE/project/device/samsung/grandprimeve3g" device/samsung/grandprimeve3g
+          cp -a "$GITHUB_WORKSPACE/project/vendor/samsung/grandprimeve3g" vendor/samsung/grandprimeve3g
+
+          for p in "$GITHUB_WORKSPACE/project/kernel/patches"/*.patch; do
+            [ -f "$p" ] || continue
+            if git -C kernel/samsung/grandprimeve3g apply --reverse --check "$p" >/dev/null 2>&1; then
+              echo "already applied: $(basename "$p")"
+            else
+              git -C kernel/samsung/grandprimeve3g apply "$p"
+              echo "applied: $(basename "$p")"
+            fi
+          done
+
+          # Free disk space by removing unneeded raw .git/objects inside .repo after patches?
+          # Keep project worktrees intact; report free space before compiling.
+          df -h
+
+      - name: Build LineageOS 16.0 Go
+        working-directory: los16
+        env:
+          LC_ALL: C
+          USE_CCACHE: "0"
+          ANDROID_JACK_VM_ARGS: "-Dfile.encoding=UTF-8 -XX:+TieredCompilation -Xmx8G"
+        run: |
+          set -o pipefail
+          set +u
+          source build/envsetup.sh
+          lunch "lineage_grandprimeve3g-${{ inputs.variant }}"
+          set -u
+          mka bacon -j"$(nproc)" 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
+
+      - name: Check build output
+        id: output
+        working-directory: los16
+        run: |
+          ZIP_FILE="$(find out/target/product/grandprimeve3g -maxdepth 1 -name 'lineage-16.0-*.zip' | head -n 1 || true)"
+          if [ -z "$ZIP_FILE" ]; then
+            echo "ERROR: ROM ZIP not found!"
+            exit 1
+          fi
+          sha256sum "$ZIP_FILE" > "${ZIP_FILE}.sha256sum"
+          echo "zip_path=los16/$ZIP_FILE" >> "$GITHUB_OUTPUT"
+          echo "sha_path=los16/${ZIP_FILE}.sha256sum" >> "$GITHUB_OUTPUT"
+          echo "zip_name=$(basename "$ZIP_FILE")" >> "$GITHUB_OUTPUT"
+          ls -lh "$ZIP_FILE" "${ZIP_FILE}.sha256sum"
+
+      - name: Upload build log (always, for easy debugging)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log-${{ github.run_number }}
+          path: build.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Upload ROM ZIP artifact
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lineage-16.0-grandprimeve3g-${{ github.run_number }}
+          path: |
+            ${{ steps.output.outputs.zip_path }}
+            ${{ steps.output.outputs.sha_path }}
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        if: success() && inputs.publish_release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="los16-grandprimeve3g-build-${{ github.run_number }}"
+          gh release create "$TAG" \
+            "${{ steps.output.outputs.zip_path }}" \
+            "${{ steps.output.outputs.sha_path }}" \
+            --title "LineageOS 16.0 Go SM-G531H (Build #${{ github.run_number }})" \
+            --notes "Unofficial initial bring-up build of Android 9 Pie (LineageOS 16.0 Go) for Samsung Galaxy Grand Prime VE (SM-G531H / grandprimeve3g). Flash via TWRP after taking a full Nandroid backup (including EFS)." \
+            --prerelease
