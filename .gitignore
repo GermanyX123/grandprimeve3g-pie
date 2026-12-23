@@ -1,0 +1,9 @@
+# Reference upstream clones (not part of the distributable project)
+refs/
+
+# Kernel build output
+out-kernel/
+
+# Python bytecode
+__pycache__/
+*.pyc

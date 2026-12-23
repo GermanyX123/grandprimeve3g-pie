@@ -1,0 +1,65 @@
+# Merged proprietary files for Samsung Galaxy Grand Prime VE (SM-G531H / grandprimeve3g)
+# Combines device-specific grandprimeve3g blobs and SCX30G2 platform blobs for LineageOS 16.0
+
+# Graphics rendering (Mali-400MP2 r4p1)
+lib/libboost.so|cb2998bffba982c3d27d3b0d764c262851242abf
+lib/egl/libGLES_mali.so
+
+# WiFi (Broadcom BCM4343)
+etc/wifi/bcmdhd_apsta.bin
+etc/wifi/bcmdhd_mfg.bin
+etc/wifi/bcmdhd_sta.bin
+etc/wifi/nvram_mfg.txt
+etc/wifi/nvram_net.txt
+
+# Bluetooth firmware (BCM43430A1)
+vendor/firmware/BCM43430A1_V0025.0070.hcd
+
+# Sensors HAL (wrapped by hardware/sprd sensorswrapper.cpp)
+lib/hw/sensors.sc8830.so:lib/hw/sensors.vendor.sc8830.so
+lib/libyasalgo.so
+
+# RIL / Modem / Engineering
+bin/at_distributor
+bin/engpc
+bin/ext_data.sh
+bin/ext_kill.sh
+bin/ext_symlink.sh
+bin/npsmobex
+bin/nvitemd
+bin/phoneserver
+bin/prepare_param.sh
+bin/refnotify
+bin/sswap
+lib/libatparser.so
+lib/libfactoryutil.so
+lib/libreference-ril_sp.so
+lib/libsecnativefeature.so
+
+# GPS
+bin/gpsd
+bin/gps.cer
+lib/hw/gps.default.so
+lib/liblcsagent.so
+
+# Audio / SoundAlive
+vendor/firmware/vbc_eq
+lib/libomission_avoidance.so
+lib/lib_SoundAlive_play_ver125e.so
+lib/soundfx/libaudiosa_sec.so
+lib/soundfx/libaudioeffectoffload.so
+
+# Media / OMX codecs
+etc/media_codecs_performance.xml
+lib/libomx_aacdec_sprd.so
+lib/libomx_avcdec_hw_sprd.so
+lib/libomx_avcdec_sw_sprd.so
+lib/libomx_avcenc_hw_sprd.so
+lib/libomx_m4vh263dec_hw_sprd.so
+lib/libomx_m4vh263dec_sw_sprd.so
+lib/libomx_m4vh263enc_hw_sprd.so
+lib/libomx_mp3dec_sprd.so
+lib/libomx_vpxdec_hw_sprd.so
+
+# Camera algorithm helper (used by open-source scx30g2 camera HAL if enabled)
+lib/libawb.so

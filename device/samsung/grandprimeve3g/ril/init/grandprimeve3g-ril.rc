@@ -1,0 +1,33 @@
+# Samsung Galaxy Grand Prime VE (SM-G531H / grandprimeve3g) Dual-SIM radio setup
+
+on early-boot
+    mkdir /dev/rpipe 0550 radio radio
+    exec -- /system/bin/mknod -m 666 /dev/rpipe/ril.vt.0 p
+    exec -- /system/bin/mknod -m 666 /dev/rpipe/ril.vt.1 p
+    exec -- /system/bin/mknod -m 666 /dev/rpipe/ril.vt.2 p
+
+on boot
+    chown system system /sys/class/switch/sprd_simdet/state
+    write /proc/sys/net/ipv6/conf/rmnet0/accept_ra 2
+    write /proc/sys/net/ipv6/conf/rmnet1/accept_ra 2
+    write /proc/sys/net/ipv6/conf/rmnet2/accept_ra 2
+    setprop ro.telephony.call_ring.multiple 0
+
+on property:ro.config.ksm.support=true
+    symlink /dev/spipe_w1 /dev/vbpipe1
+    symlink /dev/spipe_w2 /dev/vbpipe2
+    symlink /dev/spipe_w3 /dev/vbpipe3
+    symlink /dev/spipe_w6 /dev/vbpipe6
+    start refnotify_w
+    start nvitemd_w
+
+# Start interactive governor tuning cleanly on boot (if available)
+on property:sys.boot_completed=1
+    write /sys/devices/system/cpu/cpufreq/interactive/above_hispeed_delay "25000 1000000:50000"
+    write /sys/devices/system/cpu/cpufreq/interactive/go_hispeed_load 99
+    write /sys/devices/system/cpu/cpufreq/interactive/hispeed_freq 1036800
+    write /sys/devices/system/cpu/cpufreq/interactive/io_is_busy 0
+    write /sys/devices/system/cpu/cpufreq/interactive/min_sample_time 40000
+    write /sys/devices/system/cpu/cpufreq/interactive/target_loads "85 1000000:95 1200000:97"
+    write /sys/devices/system/cpu/cpufreq/interactive/timer_rate 40000
+    write /sys/devices/system/cpu/cpufreq/interactive/timer_slack 40000

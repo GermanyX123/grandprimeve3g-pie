@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+         Keep a free-memory reserve on SM-G531H (1 GB RAM) so kswapd starts
+         reclaiming before foreground allocations stall in direct reclaim.
+    -->
+    <integer name="config_extraFreeKbytesAbsolute">24576</integer>
+
+    <!-- Disable translucent status/navigation bar animations on 1 GB RAM Mali-400 -->
+    <bool name="config_enableTranslucentDecor">false</bool>
+</resources>

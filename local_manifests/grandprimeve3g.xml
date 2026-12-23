@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+     LineageOS 16.0 (Android 9 Pie Go) local manifest for
+     Samsung Galaxy Grand Prime VE (SM-G531H / grandprimeve3g)
+
+     Uses the verified SC8830 LineageOS 16.0 platform stack from gtel3g
+     plus SM-G531H's Linux 3.10.105 kernel.
+
+     Copy this file to: <lineage-16.0>/.repo/local_manifests/grandprimeve3g.xml
+     Then copy device/samsung/grandprimeve3g and vendor/samsung/grandprimeve3g
+     from this repository into <lineage-16.0>/.
+-->
+<manifest>
+    <!-- Verified SC8830 / SC7730SE Android 9 Pie common platform -->
+    <project path="device/samsung/scx35-common"
+             name="gtel3g/android_device_samsung_scx35-common"
+             remote="github"
+             revision="lineage-16.0" />
+
+    <project path="hardware/sprd"
+             name="gtel3g/android_hardware_sprd"
+             remote="github"
+             revision="lineage-16.0" />
+
+    <!-- Legacy dependencies required by SC8830 blobs & Samsung telephony -->
+    <project path="external/stlport"
+             name="LineageOS/android_external_stlport"
+             remote="github"
+             revision="lineage-15.1" />
+
+    <project path="packages/resources/devicesettings"
+             name="LineageOS/android_packages_resources_devicesettings"
+             remote="github"
+             revision="lineage-16.0" />
+
+    <!-- SM-G531H (grandprimeve3g) Linux 3.10.105 kernel -->
+    <project path="kernel/samsung/grandprimeve3g"
+             name="diepquynh/android_kernel_samsung_grandprimeve3g"
+             remote="github"
+             revision="lineage-15.1" />
+</manifest>
